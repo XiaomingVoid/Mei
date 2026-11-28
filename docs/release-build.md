@@ -21,6 +21,13 @@
 
 构建使用项目 Gradle Wrapper，并开启 `-PmeiAbiSplits=true`。普通本地构建默认仍沿用原有通用 APK 输出。
 
+## 本 fork 的包名
+
+`applicationId` 为 `mei.mei.xiaoming.ljyh223`，与上游正式包 `com.ljyh.mei` 是两个独立应用：
+可以并存安装，数据库、偏好和登录态各自维护，也不能用本 fork 的包覆盖升级上游版本。
+
+代码包名（`namespace`、`com.ljyh.mei` 下的 Kotlin 源码与 import）保持不变，只改安装身份。
+
 ## 免签名的 debug APK
 
 只想装到电视或旧设备上试用时，用 **Build Debug APK** 工作流（`.github/workflows/debug-apk.yml`）。

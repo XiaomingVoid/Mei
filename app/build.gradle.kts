@@ -19,7 +19,9 @@ android {
         version = release(37) { minorApiLevel = 1 }
     }
     defaultConfig {
-        applicationId = "com.ljyh.mei"
+        // 安装身份跟随本 fork，和上游正式包（com.ljyh.mei）并存安装、各自维护数据。
+        // 代码包名 namespace 仍为 com.ljyh.mei，不改动 import。
+        applicationId = "mei.mei.xiaoming.ljyh223"
         minSdk = 29
         targetSdk = 37
         versionCode = 4
