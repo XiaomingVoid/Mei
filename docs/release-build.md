@@ -28,11 +28,15 @@
 
 代码包名（`namespace`、`com.ljyh.mei` 下的 Kotlin 源码与 import）保持不变，只改安装身份。
 
-## 免签名的 debug APK
+## 免签名的构建
 
-只想装到电视或旧设备上试用时，用 **Build Debug APK** 工作流（`.github/workflows/debug-apk.yml`）。
-它不读取任何签名 Secrets，产出同样按 `armeabi-v7a` / `arm64-v8a` / `x86_64` 拆分的 debug APK：
+只想装到设备上试用时，用 **Build APK** 工作流（`.github/workflows/apk.yml`）。它不读取任何签名 Secrets，
+产出同样按 `armeabi-v7a` / `arm64-v8a` / `x86_64` 拆分的 APK，默认构建 **release**：
 
-- debug 变体由 AGP 用默认 debug keystore 自动签名，下载后可以直接安装；
-- release 变体未签名，安装包无法直接安装，所以这里只构建 debug；
+- release 加 `-PmeiDebugSigning=true`，让 release 变体套用默认 debug keystore 签名：
+  保留 R8 混淆与资源压缩，性能与正式包一致，下载后可以直接安装；
+- 手动运行可以切到 `debug` 变体，便于看日志，但不要用它评估流畅度；
 - 推送 `main` 或手动运行都会触发，产物在 Actions 的 artifact 里保留 14 天。
+
+不要用 debug 包判断性能：debug 没有 R8 和资源压缩，Compose 在 debug 下也更慢。
+在 64 位手机上安装 `armeabi-v7a` 包会退到 32 位进程，内存上限更低，也不能代表电视上的表现。

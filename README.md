@@ -52,7 +52,7 @@ Mei 是一款面向 Android 的音乐播放器，围绕日常听歌、歌单管�
 
 - 64 位手机 / 平板用 `arm64-v8a`，64 位模拟器用 `x86_64`。
 - 只支持 32 位应用的老电视盒子和旧设备用 `armeabi-v7a`；这类设备装不上 arm64 包。
-- 想自己编译验证，可以到 Actions 里的 **Build Debug APK** 工作流下载免签名的 debug APK（由默认 debug keystore 签名，可直接安装）；正式包见 [正式发布构建](docs/release-build.md)。
+- 想自己编译验证，可以到 Actions 里的 **Build APK** 工作流下载免签名的 APK（走 release 编译，性能同正式包；默认 debug keystore 签名，可直接安装）；正式包见 [正式发布构建](docs/release-build.md)。
 
 ## 登录网易云音乐
 

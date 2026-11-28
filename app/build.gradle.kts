@@ -44,6 +44,11 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            // 没有签名 Secrets 时，用 -PmeiDebugSigning=true 让 release 包套用默认 debug keystore：
+            // 保留 R8 与资源压缩（性能和正式包一致），同时仍可直接安装。正式发布工作流不受影响。
+            if (providers.gradleProperty("meiDebugSigning").orNull?.toBoolean() == true) {
+                signingConfig = signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

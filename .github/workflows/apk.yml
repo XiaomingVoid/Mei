@@ -1,11 +1,16 @@
-name: Build Debug APK
+name: Build APK
 
-# 不配置签名 Secrets，直接产出可安装的 debug APK。
-# debug 变体由 AGP 用默认 debug keystore 自动签名，安装前不需要额外处理；
-# release 变体未签名，安装包无法直接安装，因此这里只构建 debug。
+# 不需要任何签名 Secrets：release 用默认 debug keystore 签名，debug 由 AGP 自动签名。
+# 默认构建 release：保留 R8 与资源压缩，性能和正式包一致；debug 只用于抓日志。
 
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: 构建变体（release 性能更好，debug 便于抓日志）
+        type: choice
+        options: [release, debug]
+        default: release
   push:
     branches: [main]
     paths:
@@ -13,13 +18,13 @@ on:
       - 'gradle/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
-      - '.github/workflows/debug-apk.yml'
+      - '.github/workflows/apk.yml'
 
 permissions:
   contents: read
 
 concurrency:
-  group: debug-apk-${{ github.ref }}
+  group: build-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -29,6 +34,8 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      VARIANT: ${{ inputs.variant || 'release' }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -38,7 +45,7 @@ jobs:
         id: metadata
         run: |
           short_sha=$(git rev-parse --short=8 HEAD)
-          echo "name=Mei_debug_${GITHUB_RUN_NUMBER}_${short_sha}" >> "$GITHUB_OUTPUT"
+          echo "name=Mei_${VARIANT}_${GITHUB_RUN_NUMBER}_${short_sha}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v5
         with:
@@ -63,8 +70,14 @@ jobs:
         run: |
           cargo fetch --locked --manifest-path app/src/main/rust/mei-usb-core/Cargo.toml
 
-      - name: Build debug APKs
-        run: bash ./gradlew --no-daemon -PmeiAbiSplits=true :app:assembleDebug
+      - name: Build APKs
+        run: |
+          set -euo pipefail
+          if [ "$VARIANT" = "debug" ]; then
+            bash ./gradlew --no-daemon -PmeiAbiSplits=true :app:assembleDebug
+          else
+            bash ./gradlew --no-daemon -PmeiAbiSplits=true -PmeiDebugSigning=true :app:assembleRelease
+          fi
 
       - name: Collect APKs
         env:
@@ -73,9 +86,9 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           shopt -s nullglob
-          apks=(app/build/outputs/apk/debug/*.apk)
+          apks=(app/build/outputs/apk/${VARIANT}/*.apk)
           if [ ${#apks[@]} -eq 0 ]; then
-            echo "No debug APKs produced" >&2
+            echo "No APKs produced in apk/${VARIANT}" >&2
             exit 1
           fi
           for apk in "${apks[@]}"; do

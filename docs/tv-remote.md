@@ -94,8 +94,8 @@ Rust USB 模块为 32 位提供 `armv7-linux-androideabi` 目标，CMake 侧对�
 ## 装到电视上
 
 电视盒子多数只认 32 位应用，用 `armeabi-v7a` 的包；`arm64-v8a` 的包在只支持 32 位的系统上装不上。
-没有签名配置时，用 **Build Debug APK** 工作流下载免签名的 debug APK，
-细节见 [正式发布构建](release-build.md) 的「免签名的 debug APK」。
+没有签名配置时，用 **Build APK** 工作流下载免签名的 release APK，
+细节见 [正式发布构建](release-build.md) 的「免签名的构建」。
 
 Android TV 启动器只会显示带 `LEANBACK_LAUNCHER` 的应用，清单里已经加上；
 应用列表里显示的是 320×180 的 `tv_banner`。
