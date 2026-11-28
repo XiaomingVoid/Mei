@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -22,6 +23,7 @@ import com.ljyh.mei.R
 import com.ljyh.mei.extensions.togglePlayPause
 import com.ljyh.mei.playback.PlayerConnection
 import com.ljyh.mei.ui.component.player.LocalPlayerForegroundColor
+import com.ljyh.mei.ui.component.tv.tvFocusRing
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -45,61 +47,79 @@ fun PlayerControls(
 
             //previous
             Box(modifier = Modifier.weight(1f)) {
-                IconButton(
-                    enabled = canSkipPrevious,
-                    onClick = playerConnection::seekToPrevious,
+                // 遥控器：描边画在外层 Box 上，聚合里面 M3 IconButton 的焦点。
+                Box(
                     modifier = Modifier
                         .align(Alignment.Center)
+                        .tvFocusRing(shape = CircleShape, enabled = canSkipPrevious)
                         .size(if (tight) 48.dp else 64.dp)
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_player_previous),
-                        contentDescription = "上一首",
-                        tint = foreground.copy(alpha = if (canSkipPrevious) 1f else 0.38f),
-                        modifier = Modifier.size(44.dp)
-                    )
+                    IconButton(
+                        enabled = canSkipPrevious,
+                        onClick = playerConnection::seekToPrevious,
+                        modifier = Modifier.size(if (tight) 48.dp else 64.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_player_previous),
+                            contentDescription = "上一首",
+                            tint = foreground.copy(alpha = if (canSkipPrevious) 1f else 0.38f),
+                            modifier = Modifier.size(44.dp)
+                        )
+                    }
                 }
             }
             //play/pause
             Box(modifier = Modifier.weight(1f)) {
-                IconButton(
-                    onClick = {
-                        if (playbackState == STATE_ENDED) {
-                            playerConnection.player.seekTo(0, 0)
-                            playerConnection.player.playWhenReady = true
-                        } else {
-                            playerConnection.player.togglePlayPause()
-                        }
-                    },
+                // 遥控器：描边画在外层 Box 上，聚合里面 M3 IconButton 的焦点。
+                Box(
                     modifier = Modifier
                         .align(Alignment.Center)
+                        .tvFocusRing(shape = CircleShape)
                         .size(if (tight) 56.dp else 84.dp)
                 ) {
-                    Icon(
-                        imageVector = if (playbackState == STATE_ENDED) Icons.Rounded.Replay else if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                        contentDescription = if (isPlaying) "暂停" else "播放",
-                        tint = foreground,
-                        modifier = Modifier.size(if (tight) 48.dp else 64.dp)
-                    )
+                    IconButton(
+                        onClick = {
+                            if (playbackState == STATE_ENDED) {
+                                playerConnection.player.seekTo(0, 0)
+                                playerConnection.player.playWhenReady = true
+                            } else {
+                                playerConnection.player.togglePlayPause()
+                            }
+                        },
+                        modifier = Modifier.size(if (tight) 56.dp else 84.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (playbackState == STATE_ENDED) Icons.Rounded.Replay else if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (isPlaying) "暂停" else "播放",
+                            tint = foreground,
+                            modifier = Modifier.size(if (tight) 48.dp else 64.dp)
+                        )
+                    }
                 }
             }
 
 
             //next
             Box(modifier = Modifier.weight(1f)) {
-                IconButton(
-                    enabled = canSkipNext,
-                    onClick = playerConnection::seekToNext,
+                // 遥控器：描边画在外层 Box 上，聚合里面 M3 IconButton 的焦点。
+                Box(
                     modifier = Modifier
                         .align(Alignment.Center)
+                        .tvFocusRing(shape = CircleShape, enabled = canSkipNext)
                         .size(if (tight) 48.dp else 64.dp)
                 ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_player_next),
-                        contentDescription = "下一首",
-                        tint = foreground.copy(alpha = if (canSkipNext) 1f else 0.38f),
-                        modifier = Modifier.size(44.dp)
-                    )
+                    IconButton(
+                        enabled = canSkipNext,
+                        onClick = playerConnection::seekToNext,
+                        modifier = Modifier.size(if (tight) 48.dp else 64.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_player_next),
+                            contentDescription = "下一首",
+                            tint = foreground.copy(alpha = if (canSkipNext) 1f else 0.38f),
+                            modifier = Modifier.size(44.dp)
+                        )
+                    }
                 }
             }
 

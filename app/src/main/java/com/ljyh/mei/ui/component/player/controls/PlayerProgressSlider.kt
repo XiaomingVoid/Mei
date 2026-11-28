@@ -10,6 +10,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,12 +19,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -38,17 +41,35 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ljyh.mei.constants.MusicQuality
 import com.ljyh.mei.constants.MusicQualityKey
 import com.ljyh.mei.ui.component.player.LocalPlayerForegroundColor
+import com.ljyh.mei.ui.component.tv.LocalIsTelevision
+import com.ljyh.mei.ui.component.tv.tvFocusRing
 import com.ljyh.mei.utils.TimeUtils.makeTimeString
 import com.ljyh.mei.utils.preferences.rememberEnumPreference
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.roundToLong
 import kotlin.math.sin
+import kotlinx.coroutines.delay
+
+/** 遥控器左右键每次 seek 的步长。 */
+private const val RemoteSeekStepMs = 5_000L
+
+/** 播放位置与遥控器预览值相差在此范围内，就算真实位置已经追上。 */
+private const val RemoteSeekToleranceMs = 1_000L
+
+/** 预览值最长保持时间：seek 失败或位置回调丢失时也不会一直停在预览值上。 */
+private const val RemoteSeekTimeoutMs = 1_500L
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,18 +94,41 @@ fun PlayerProgressSlider(
     // 交互状态
     val interactionSource = remember { MutableInteractionSource() }
     val isUserDragging by interactionSource.collectIsDraggedAsState()
+    // 遥控器聚焦态：Slider 的焦点会通过同一个 interactionSource 发出来
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val isTelevision = LocalIsTelevision.current
     val bufferingPhase = rememberBufferingSweep(isBuffering && !isUserDragging)
 
     // 内部拖拽位置状态
     var rawDragPosition by remember { mutableFloatStateOf(0f) }
     var hasScrubbed by remember { mutableStateOf(false) }
+    // 遥控器 seek 后的预览位置：真实播放位置追上来之前先显示它，避免波浪闪回旧位置
+    var remoteSeekPosition by remember { mutableStateOf<Float?>(null) }
 
-    // 计算当前显示的值
+    // 计算当前显示的值（拖拽优先，其次是还没被真实位置追上的遥控器预览值）
     val sliderPosition = if (isUserDragging && hasScrubbed) {
         rawDragPosition
     } else {
-        position.toFloat()
+        remoteSeekPosition ?: position.toFloat()
     }.coerceIn(valueRange)
+
+    // 真实 position 追上预览值就交回外部状态
+    LaunchedEffect(position, remoteSeekPosition) {
+        val pending = remoteSeekPosition ?: return@LaunchedEffect
+        if (abs(position - pending.toLong()) <= RemoteSeekToleranceMs) remoteSeekPosition = null
+    }
+    // 兜底：seek 没生效或回调丢失时，不要一直停在预览值上
+    LaunchedEffect(remoteSeekPosition) {
+        if (remoteSeekPosition == null) return@LaunchedEffect
+        delay(RemoteSeekTimeoutMs)
+        remoteSeekPosition = null
+    }
+
+    // 聚焦高亮：已播放轨道加粗并换成主题色，滑块加一圈光晕
+    val focusColor = MaterialTheme.colorScheme.primary
+    val activeTrackColor = if (isFocused) focusColor else foreground
+    val activeTrackWidth = if (isFocused) 4.dp else 3.dp
+    val inactiveTrackAlpha = if (isFocused) 0.45f else 0.3f
 
     // Preserve the existing externally controlled value with Material3's stateful custom track.
     val progressState = remember(valueRange) { SliderState(sliderPosition, trackRange = valueRange) }
@@ -136,7 +180,26 @@ fun PlayerProgressSlider(
             interactionSource = interactionSource,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(24.dp), // 增加一点高度给波浪
+                .height(24.dp) // 增加一点高度给波浪
+                // 遥控器：描边包住整条进度条，必须在 Slider 自己的焦点节点之外
+                .tvFocusRing(shape = RoundedCornerShape(12.dp), enabled = isDurationValid)
+                // 遥控器：左右键按 5 秒步进。预览事件先于 Slider 自己的按键处理，
+                // 这里返回 true 就不会再按 1% 步进拖一次。
+                .onPreviewKeyEvent { event ->
+                    if (!isTelevision || !isDurationValid) return@onPreviewKeyEvent false
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    val delta = when (event.key) {
+                        Key.DirectionLeft -> -RemoteSeekStepMs
+                        Key.DirectionRight -> RemoteSeekStepMs
+                        else -> return@onPreviewKeyEvent false
+                    }
+                    val target = (sliderPosition.toLong() + delta).coerceIn(0L, duration)
+                    rawDragPosition = target.toFloat()
+                    remoteSeekPosition = target.toFloat()
+                    onPositionPreview(target)
+                    onPositionChange(target)
+                    true
+                },
             enabled = isDurationValid,
 
             // 隐藏原本的 Thumb (圆球)，我们自己画在 Track 里，或者不需要 Thumb
@@ -161,7 +224,7 @@ fun PlayerProgressSlider(
                     // 1. 绘制未播放部分 (Inactive) - 直线
                     // 颜色：白色半透明 (适配所有背景)
                     drawLine(
-                        color = foreground.copy(alpha = 0.3f),
+                        color = foreground.copy(alpha = inactiveTrackAlpha),
                         start = Offset(0f, centerY),
                         end = Offset(width, centerY),
                         strokeWidth = 2.dp.toPx(),
@@ -198,9 +261,9 @@ fun PlayerProgressSlider(
                         // 绘制波浪
                         drawPath(
                             path = path,
-                            color = foreground,
+                            color = activeTrackColor,
                             style = Stroke(
-                                width = 3.dp.toPx(), // 稍微粗一点
+                                width = activeTrackWidth.toPx(), // 稍微粗一点
                                 cap = StrokeCap.Round,
                                 join = StrokeJoin.Round
                             )
@@ -208,8 +271,16 @@ fun PlayerProgressSlider(
 
                         // 3. 绘制末端指示器 (光标)
                         // 在波浪结束的位置画一个小圆点或竖线
+                        // 遥控器聚焦时先铺一层主题色光晕，让当前播放位置更醒目
+                        if (isFocused) {
+                            drawCircle(
+                                color = focusColor.copy(alpha = 0.28f),
+                                radius = 12.dp.toPx(),
+                                center = Offset(activeWidth, finalY),
+                            )
+                        }
                         drawCircle(
-                            color = foreground,
+                            color = activeTrackColor,
                             radius = 6.dp.toPx(), // 大小
                             center = Offset(activeWidth, finalY),
                             // 加一点阴影让它更明显

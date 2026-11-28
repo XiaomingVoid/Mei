@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import com.ljyh.mei.ui.component.tv.tvFocusRing
 
 @Composable
 fun IconButton(
@@ -37,6 +38,8 @@ fun IconButton(
             .size(40.dp)
             .clip(CircleShape)
             .background(color = if(enabled) colors.containerColor else colors.disabledContainerColor)
+            // 遥控器：组合点击按钮也需要可见焦点。
+            .tvFocusRing(shape = CircleShape, enabled = enabled)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick,

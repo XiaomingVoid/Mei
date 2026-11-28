@@ -32,7 +32,8 @@ android {
         abi {
             isEnable = meiAbiSplits
             reset()
-            include("arm64-v8a", "x86_64")
+            // armeabi-v7a 是 32 位电视盒子与老设备唯一的可装包；64 位设备仍走各自的 split。
+            include("armeabi-v7a", "arm64-v8a", "x86_64")
             isUniversalApk = false
         }
     }

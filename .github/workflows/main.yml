@@ -52,7 +52,7 @@ jobs:
         run: |
           rustup toolchain install 1.97.0 --profile minimal --component rustfmt --component clippy
           rustup default 1.97.0
-          rustup target add aarch64-linux-android x86_64-linux-android
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 
       - name: Prepare USB test dependencies
         run: |
@@ -67,7 +67,7 @@ jobs:
           cmake --build app/build/usb-host-tests -j2
           ctest --test-dir app/build/usb-host-tests --output-on-failure
 
-      - name: Build arm64 and x86_64 release APKs
+      - name: Build arm64, armv7 and x86_64 release APKs
         run: bash ./gradlew --no-daemon -PmeiAbiSplits=true :app:assembleRelease
 
       - uses: r0adkll/sign-android-release@v1

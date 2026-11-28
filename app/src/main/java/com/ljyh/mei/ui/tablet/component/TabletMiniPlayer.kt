@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MusicNote
@@ -42,6 +43,7 @@ import com.ljyh.mei.data.model.domain.MediaMetadata
 import com.ljyh.mei.ui.component.player.rememberPlayerDisplayTitle
 import com.ljyh.mei.ui.component.glass.MeiGlassSurface
 import com.ljyh.mei.ui.component.glass.meiGlassContentColor
+import com.ljyh.mei.ui.component.tv.tvFocusRing
 
 /** Tablet playback slot has its own geometry; no phone gutters or compact-navigation progress. */
 @Composable
@@ -72,6 +74,8 @@ internal fun TabletMiniPlayer(
     MeiGlassSurface(modifier = surfaceModifier, shape = RoundedCornerShape(24.dp)) {
         Row(
             Modifier.fillMaxWidth().fillMaxHeight()
+                // 遥控器：焦点落在整条迷你播放器上，确认键展开播放器。
+                .tvFocusRing(shape = RoundedCornerShape(24.dp), enabled = enabled && metadata != null)
                 .clickable(enabled = enabled && metadata != null, role = Role.Button, onClick = onOpen)
                 .padding(start = 8.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -110,12 +114,17 @@ internal fun TabletMiniPlayer(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = onPlayPause, enabled = enabled && metadata != null, modifier = Modifier.size(48.dp)) {
-                Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (playing) "暂停" else "播放", modifier = Modifier.size(24.dp))
+            // Material3 IconButton 内部自带 clickable，用外层 Box 汇总焦点后描边。
+            Box(Modifier.tvFocusRing(shape = CircleShape, enabled = enabled && metadata != null)) {
+                IconButton(onClick = onPlayPause, enabled = enabled && metadata != null, modifier = Modifier.size(48.dp)) {
+                    Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                        contentDescription = if (playing) "暂停" else "播放", modifier = Modifier.size(24.dp))
+                }
             }
-            IconButton(onClick = onNext, enabled = enabled && canSkipNext, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.Rounded.SkipNext, "下一首", Modifier.size(24.dp))
+            Box(Modifier.tvFocusRing(shape = CircleShape, enabled = enabled && canSkipNext)) {
+                IconButton(onClick = onNext, enabled = enabled && canSkipNext, modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.Rounded.SkipNext, "下一首", Modifier.size(24.dp))
+                }
             }
         }
     }

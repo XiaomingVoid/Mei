@@ -23,6 +23,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
@@ -47,6 +49,7 @@ import com.ljyh.mei.ui.component.glass.LocalMeiGlassEnabled
 import com.ljyh.mei.ui.component.glass.LocalMeiHazeState
 import com.ljyh.mei.ui.component.player.state.SyncPlayerSheetVisibility
 import com.ljyh.mei.ui.component.sheet.rememberBottomSheetState
+import com.ljyh.mei.ui.component.tv.LocalIsTelevision
 import com.ljyh.mei.ui.local.LocalPlayerAwareWindowInsets
 import com.ljyh.mei.ui.motion.PageNavigationMotion
 import com.ljyh.mei.ui.motion.PlayerMotionSpec
@@ -83,6 +86,16 @@ internal fun TabletApp(appState: MeiAppState, pageMotion: PageNavigationMotion) 
     }
     LaunchedEffect(searchActive) {
         if (searchActive) runCatching { searchFocus.requestFocus() }
+    }
+    val isTelevision = LocalIsTelevision.current
+    // 遥控器没有指针，页面切换后原来聚焦的元素已经销毁。等一帧布局完成后重新抓一次焦点，
+    // 否则新页面上方向键完全没有响应。
+    LaunchedEffect(isTelevision, route) {
+        if (!isTelevision) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching {
+            if (!focus.moveFocus(FocusDirection.Next)) focus.moveFocus(FocusDirection.Down)
+        }
     }
     val expansionState = remember { PlayerExpansionState() }
     var hostOrigin by remember { mutableStateOf(Offset.Zero) }

@@ -3,13 +3,16 @@ package com.ljyh.mei.ui.tablet.player
 import androidx.compose.foundation.layout.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -17,18 +20,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
+import com.ljyh.mei.ui.component.layout.meiPageGutter
 import com.ljyh.mei.ui.component.player.applemusic.Title
 import com.ljyh.mei.ui.component.player.controls.PlayerControlButton
 import com.ljyh.mei.ui.component.player.overlay.PlayerPanel
-import com.ljyh.mei.ui.component.layout.meiPageGutter
-import com.ljyh.mei.ui.theme.LocalPlayerLightStatusBar
+import com.ljyh.mei.ui.component.tv.LocalIsTelevision
+import com.ljyh.mei.ui.component.tv.tvFocusRing
 import com.ljyh.mei.ui.motion.PlayerMotionSpec
+import com.ljyh.mei.ui.theme.LocalPlayerLightStatusBar
 
 /** Pure presentation: no ViewModel, navigation, playback connection or device classification. */
 @Composable
@@ -40,6 +47,15 @@ internal fun TabletPlayerContent(
     shortWindowLayout: Boolean = false,
 ) {
     var consumedInsets by remember { mutableStateOf(WindowInsets(0)) }
+    // 遥控器：进入播放器时把焦点送进播放器内部（进度条 / 播放键），方向键随后在播放器内移动
+    val playerFocusRequester = remember { FocusRequester() }
+    val isTelevision = LocalIsTelevision.current
+    // 只在电视模式且播放器展开时请求，避免收起状态下把焦点从页面上抢走
+    LaunchedEffect(state.expanded) {
+        if (!isTelevision || !state.expanded) return@LaunchedEffect
+        // 焦点节点可能还没挂到树上，失败时保持系统默认焦点即可
+        runCatching { playerFocusRequester.requestFocus() }
+    }
     BoxWithConstraints(modifier.fillMaxSize().onConsumedWindowInsetsChanged { consumedInsets = it }) {
         val safeDrawing = WindowInsets.safeDrawing
         val gutter = meiPageGutter()
@@ -86,6 +102,7 @@ internal fun TabletPlayerContent(
         TabletPlayerBody(
             state, actions, slots, shortWindowLayout, safeDrawing,
             artworkPlacedSeparately = landscapeArtwork != null, panelInset = panelInset,
+            playerFocusRequester = playerFocusRequester,
         )
     }
 }
@@ -99,8 +116,10 @@ private fun TabletPlayerBody(
     safeDrawing: WindowInsets,
     artworkPlacedSeparately: Boolean,
     panelInset: Dp,
+    playerFocusRequester: FocusRequester,
 ) {
-    Column(Modifier.fillMaxSize().windowInsetsPadding(safeDrawing)) {
+    // 遥控器：整块播放器先作为一个焦点组，方向键优先在播放器内部循环。
+    Column(Modifier.fillMaxSize().focusGroup().windowInsetsPadding(safeDrawing)) {
         if (!shortWindowLayout) {
             Row(Modifier.fillMaxWidth().padding(horizontal = meiPageGutter()),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -108,10 +127,13 @@ private fun TabletPlayerBody(
                     Icon(Icons.Rounded.KeyboardArrowDown, "收起播放器", tint = state.foreground)
                 }
                 if (state.detailsVisible) {
-                    TextButton(
-                        onClick = actions.onShowNowPlaying,
-                        colors = ButtonDefaults.textButtonColors(contentColor = state.foreground),
-                    ) { Text("正在播放") }
+                    // 遥控器：M3 TextButton 自带焦点目标，外层 Box 汇总焦点后画圆环描边。
+                    Box(Modifier.tvFocusRing(shape = CircleShape)) {
+                        TextButton(
+                            onClick = actions.onShowNowPlaying,
+                            colors = ButtonDefaults.textButtonColors(contentColor = state.foreground),
+                        ) { Text("正在播放") }
+                    }
                 }
             }
         }
@@ -126,11 +148,12 @@ private fun TabletPlayerBody(
                     actions.onShowNowPlaying()
                 }
                 if (shortWindowLayout && layout.twoPanes) {
-                    PhoneLandscapePlayerPanes(state, actions, slots, layout, viewportHeight, artworkPlacedSeparately, panelInset)
+                    PhoneLandscapePlayerPanes(state, actions, slots, layout, viewportHeight, artworkPlacedSeparately, panelInset,
+                        playerFocusRequester)
                 } else if (layout.twoPanes) {
                     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(layout.paneGapDp.dp)) {
                         TabletNowPlayingPane(state, actions, slots, layout,
-                            Modifier.width(layout.nowPlayingWidthDp.dp).fillMaxHeight(), viewportHeight)
+                            Modifier.width(layout.nowPlayingWidthDp.dp).fillMaxHeight(), viewportHeight, playerFocusRequester)
                         TabletPlayerDetailPane(state, slots, Modifier.weight(1f).fillMaxHeight())
                     }
                 } else if (state.detailsVisible) {
@@ -150,7 +173,7 @@ private fun TabletPlayerBody(
                 } else {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
                         TabletNowPlayingPane(state, actions, slots, layout,
-                            Modifier.width(layout.nowPlayingWidthDp.dp).fillMaxHeight(), viewportHeight)
+                            Modifier.width(layout.nowPlayingWidthDp.dp).fillMaxHeight(), viewportHeight, playerFocusRequester)
                     }
                 }
             }
@@ -167,6 +190,7 @@ private fun PhoneLandscapePlayerPanes(
     viewportHeight: Dp,
     artworkPlacedSeparately: Boolean,
     panelInset: Dp,
+    playerFocusRequester: FocusRequester,
 ) {
     Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(layout.paneGapDp.dp)) {
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
@@ -193,7 +217,8 @@ private fun PhoneLandscapePlayerPanes(
                         verticalArrangement = Arrangement.Center) {
                         TabletPlayerTitle(state, actions, Modifier.fillMaxWidth(), compact = true)
                         Spacer(Modifier.height(8.dp))
-                        slots.controls(Modifier.fillMaxWidth(), true)
+                        // 遥控器：焦点请求交给进度条（控件区里第一个焦点目标）
+                        slots.controls(Modifier.fillMaxWidth().focusRequester(playerFocusRequester), true)
                         slots.actions(Modifier.fillMaxWidth())
                     }
                 }
@@ -210,6 +235,7 @@ private fun TabletNowPlayingPane(
     layout: TabletPlayerLayout,
     modifier: Modifier,
     viewportHeight: Dp,
+    playerFocusRequester: FocusRequester,
 ) {
     Column(modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         val shortWindowLayout = layout.fitShortWindow
@@ -220,7 +246,8 @@ private fun TabletNowPlayingPane(
             Spacer(Modifier.height(if (shortWindowLayout) 8.dp else 24.dp))
             TabletPlayerTitle(state, actions, Modifier.fillMaxWidth(), compact = shortWindowLayout)
             Spacer(Modifier.height(if (shortWindowLayout) 4.dp else 16.dp))
-            slots.controls(Modifier.fillMaxWidth(), shortWindowLayout)
+            // 遥控器：焦点请求交给进度条（控件区里第一个焦点目标）
+            slots.controls(Modifier.fillMaxWidth().focusRequester(playerFocusRequester), shortWindowLayout)
             if (shortWindowLayout) slots.actions(Modifier.fillMaxWidth())
         }
     }

@@ -42,6 +42,7 @@ import com.ljyh.mei.data.model.domain.MediaMetadata
 import com.ljyh.mei.ui.component.shimmer.skeleton
 import com.ljyh.mei.utils.TimeUtils.formatDuration
 import com.ljyh.mei.ui.component.layout.meiPageHorizontalPadding
+import com.ljyh.mei.ui.component.tv.tvFocusRing
 @Composable
 fun Track(
     track: MediaMetadata,
@@ -110,6 +111,8 @@ private fun TrackContent(
         modifier = Modifier
             .fillMaxWidth()
             .background(if (isPlaying) MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f) else Color.Transparent)
+            // 遥控器：整行歌曲作为一个焦点目标，方向和确认键都作用在行上。
+            .tvFocusRing(shape = RoundedCornerShape(12.dp), enabled = !isLoading)
             .clickable(enabled = !isLoading) { onClick() }
             .padding(meiPageHorizontalPadding()).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically

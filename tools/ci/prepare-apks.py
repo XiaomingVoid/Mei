@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the two signed ABI APKs and prepare named files for CI artifact or Release upload."""
+"""Verify the signed ABI APKs and prepare named files for CI artifact or Release upload."""
 
 import argparse
 import hashlib
@@ -10,7 +10,7 @@ import subprocess
 from zipfile import ZipFile
 
 
-EXPECTED_ABIS = {"arm64-v8a", "x86_64"}
+EXPECTED_ABIS = {"armeabi-v7a", "arm64-v8a", "x86_64"}
 
 
 def prepare_apks(source: Path, output: Path, name: str, checksums: bool) -> None:

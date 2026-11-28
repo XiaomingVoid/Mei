@@ -6,6 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -39,6 +41,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,10 +55,23 @@ import com.ljyh.mei.constants.MusicQuality
 import com.ljyh.mei.constants.MusicQualityKey
 import com.ljyh.mei.playback.SmoothPlaybackPosition
 import com.ljyh.mei.ui.component.player.LocalPlayerForegroundColor
+import com.ljyh.mei.ui.component.tv.LocalIsTelevision
+import com.ljyh.mei.ui.component.tv.tvFocusRing
 import com.ljyh.mei.utils.TimeUtils.makeTimeString
 import com.ljyh.mei.utils.preferences.rememberEnumPreference
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlin.math.abs
 import kotlin.math.roundToLong
+
+/** 遥控器左右键每次 seek 的步长。 */
+private const val RemoteSeekStepMs = 5_000L
+
+/** 播放位置与遥控器预览值相差在此范围内，就算真实位置已经追上。 */
+private const val RemoteSeekToleranceMs = 1_000L
+
+/** 预览值最长保持时间：seek 失败或位置回调丢失时也不会一直停在预览值上。 */
+private const val RemoteSeekTimeoutMs = 1_500L
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,6 +98,9 @@ fun FluidProgressSlider(
     val interactionSource = remember { MutableInteractionSource() }
     val isUserDragging by interactionSource.collectIsDraggedAsState()
     val isUserPressed by interactionSource.collectIsPressedAsState()
+    // 遥控器聚焦态：Slider 的焦点会通过同一个 interactionSource 发出来
+    val isFocused by interactionSource.collectIsFocusedAsState()
+    val isTelevision = LocalIsTelevision.current
     val bufferingPhase = rememberBufferingSweep(isBuffering && !isUserDragging)
 
     // 按住或拖拽时只提高已播放部分的不透明度，轨道高度保持不变。
@@ -86,13 +109,32 @@ fun FluidProgressSlider(
     // 内部拖拽位置状态
     var rawDragPosition by remember { mutableFloatStateOf(0f) }
     var hasScrubbed by remember { mutableStateOf(false) }
+    // 遥控器 seek 后的预览位置：真实播放位置追上来之前先显示它，避免连发时位置跳回去
+    var remoteSeekPosition by remember { mutableStateOf<Float?>(null) }
 
-    // 计算当前显示的值
+    // 计算当前显示的值（拖拽优先，其次是还没被真实位置追上的遥控器预览值）
     val sliderPosition = if (isUserDragging && hasScrubbed) {
         rawDragPosition
     } else {
-        position.toFloat()
+        remoteSeekPosition ?: position.toFloat()
     }.coerceIn(valueRange)
+
+    // 真实 position 追上预览值就交回外部状态
+    LaunchedEffect(position, remoteSeekPosition) {
+        val pending = remoteSeekPosition ?: return@LaunchedEffect
+        if (abs(position - pending.toLong()) <= RemoteSeekToleranceMs) remoteSeekPosition = null
+    }
+    // 兜底：seek 没生效或回调丢失时，不要一直停在预览值上
+    LaunchedEffect(remoteSeekPosition) {
+        if (remoteSeekPosition == null) return@LaunchedEffect
+        delay(RemoteSeekTimeoutMs)
+        remoteSeekPosition = null
+    }
+
+    // 聚焦高亮：已播放轨道换成主题色、略微加粗，末端带一圈光晕
+    val focusColor = MaterialTheme.colorScheme.primary
+    val activeTrackColor = if (isFocused) focusColor else foreground
+    val inactiveTrackAlpha = if (isFocused) 0.45f else 0.3f
     val drawnPosition = rememberSmoothSliderPosition(
         position = sliderPosition,
         duration = duration,
@@ -140,7 +182,27 @@ fun FluidProgressSlider(
                     hasScrubbed = false
                 },
                 interactionSource = interactionSource,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // 遥控器：描边必须在 Slider 自己的焦点节点之外，形状覆盖整条进度条
+                    .tvFocusRing(shape = RoundedCornerShape(12.dp), enabled = isDurationValid)
+                    // 遥控器：左右键按 5 秒步进。预览事件先于 Slider 自己的按键处理，
+                    // 这里返回 true 就不会再按 1% 步进拖一次。
+                    .onPreviewKeyEvent { event ->
+                        if (!isTelevision || !isDurationValid) return@onPreviewKeyEvent false
+                        if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        val delta = when (event.key) {
+                            Key.DirectionLeft -> -RemoteSeekStepMs
+                            Key.DirectionRight -> RemoteSeekStepMs
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        val target = (sliderPosition.toLong() + delta).coerceIn(0L, duration)
+                        rawDragPosition = target.toFloat()
+                        remoteSeekPosition = target.toFloat()
+                        onPositionPreview(target)
+                        onPositionChange(target)
+                        true
+                    },
                 enabled = isDurationValid,
 
                 // 去掉默认的颜色处理，完全在 track/thumb 中自定义
@@ -171,19 +233,28 @@ fun FluidProgressSlider(
 
                         // 1. 绘制背景轨道 (Inactive) - 半透明灰色/白色
                         drawRoundRect(
-                            color = foreground.copy(alpha = 0.3f),
+                            color = foreground.copy(alpha = inactiveTrackAlpha),
                             topLeft = Offset(0f, 0f),
                             size = Size(width, height),
                             cornerRadius = CornerRadius(height / 2, height / 2) // 完全圆角
                         )
 
-                        // 2. 已播放轨道仅在交互时提高不透明度。
+                        // 2. 已播放轨道仅在交互时提高不透明度；聚焦时换成主题色并略微加粗。
                         if (activeWidth > 0) {
+                            val barHeight = if (isFocused) height + 3.dp.toPx() else height
+                            // 遥控器聚焦：先在末端铺一层光晕，再由轨道盖住中心
+                            if (isFocused) {
+                                drawCircle(
+                                    color = focusColor.copy(alpha = 0.30f),
+                                    radius = 7.dp.toPx(),
+                                    center = Offset(activeWidth, centerY),
+                                )
+                            }
                             drawRoundRect(
-                                color = foreground.copy(alpha = foreground.alpha * activeTrackAlpha),
-                                topLeft = Offset(0f, 0f),
-                                size = Size(activeWidth, height),
-                                cornerRadius = CornerRadius(height / 2, height / 2)
+                                color = activeTrackColor.copy(alpha = activeTrackColor.alpha * activeTrackAlpha),
+                                topLeft = Offset(0f, centerY - barHeight / 2),
+                                size = Size(activeWidth, barHeight),
+                                cornerRadius = CornerRadius(barHeight / 2, barHeight / 2)
                             )
                         }
                         bufferingPhase?.let { phase ->

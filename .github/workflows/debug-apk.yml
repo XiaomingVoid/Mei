@@ -1,0 +1,97 @@
+name: Build Debug APK
+
+# 不配置签名 Secrets，直接产出可安装的 debug APK。
+# debug 变体由 AGP 用默认 debug keystore 自动签名，安装前不需要额外处理；
+# release 变体未签名，安装包无法直接安装，因此这里只构建 debug。
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - '.github/workflows/debug-apk.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: debug-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Name build artifact
+        id: metadata
+        run: |
+          short_sha=$(git rev-parse --short=8 HEAD)
+          echo "name=Mei_debug_${GITHUB_RUN_NUMBER}_${short_sha}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Prepare Android SDK
+        run: |
+          sdkmanager_path="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          (yes || true) | "$sdkmanager_path" --licenses >/dev/null
+          "$sdkmanager_path" 'platforms;android-37.1' 'build-tools;34.0.0' 'cmake;3.22.1'
+
+      - name: Prepare Rust USB toolchain
+        run: |
+          rustup toolchain install 1.97.0 --profile minimal
+          rustup default 1.97.0
+          rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
+
+      - name: Prepare USB dependencies
+        run: |
+          cargo fetch --locked --manifest-path app/src/main/rust/mei-usb-core/Cargo.toml
+
+      - name: Build debug APKs
+        run: bash ./gradlew --no-daemon -PmeiAbiSplits=true :app:assembleDebug
+
+      - name: Collect APKs
+        env:
+          ARTIFACT_NAME: ${{ steps.metadata.outputs.name }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          shopt -s nullglob
+          apks=(app/build/outputs/apk/debug/*.apk)
+          if [ ${#apks[@]} -eq 0 ]; then
+            echo "No debug APKs produced" >&2
+            exit 1
+          fi
+          for apk in "${apks[@]}"; do
+            abi=$(unzip -l "$apk" | awk -F/ '/lib\/(arm64-v8a|armeabi-v7a|x86_64)\//{print $2; exit}')
+            if [ -z "$abi" ]; then
+              echo "Cannot determine ABI for $apk" >&2
+              exit 1
+            fi
+            cp "$apk" "artifacts/${ARTIFACT_NAME}_${abi}.apk"
+          done
+          ls -lh artifacts
+
+      - name: Upload APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.metadata.outputs.name }}
+          path: artifacts/*.apk
+          if-no-files-found: error
+          retention-days: 14

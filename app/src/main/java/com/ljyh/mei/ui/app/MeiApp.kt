@@ -42,6 +42,8 @@ import com.ljyh.mei.ui.component.layout.AppWindowLayout
 import com.ljyh.mei.ui.component.layout.LocalAppWindowLayout
 import com.ljyh.mei.ui.component.layout.appWindowLayout
 import com.ljyh.mei.ui.component.player.state.rememberPlayerConnection
+import com.ljyh.mei.ui.component.tv.LocalIsTelevision
+import com.ljyh.mei.ui.component.tv.rememberIsTelevision
 import com.ljyh.mei.ui.component.utils.rememberBatteryIntensiveFeaturesAllowed
 import com.ljyh.mei.ui.local.LocalDatabase
 import com.ljyh.mei.ui.local.LocalNavController
@@ -82,6 +84,7 @@ fun MeiApp(
             .getOrDefault(Color(0xFF0061A4))
     }
     val playerConnection = rememberPlayerConnection(context, database)
+    val isTelevision = rememberIsTelevision()
 
     val targetThemeColor = rememberPlayerThemeColor(
         context = context,
@@ -107,6 +110,7 @@ fun MeiApp(
             LocalLibrarySearchState provides appState.librarySearchState,
             LocalMeiGlassEnabled provides useGlass,
             LocalMeiGlassAppearance provides glassAppearance,
+            LocalIsTelevision provides isTelevision,
         ) {
             ProvideMeiSystemBars(darkTheme) {
                 MeiAppLayout(appState, pageMotion)
@@ -122,7 +126,9 @@ private fun MeiAppLayout(appState: MeiAppState, pageMotion: PageNavigationMotion
         val direction = LocalLayoutDirection.current
         val safe = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).asPaddingValues()
         val availableWidth = maxWidth - safe.calculateLeftPadding(direction) - safe.calculateRightPadding(direction)
-        val layout = appWindowLayout(
+        // 电视的 smallestScreenWidthDp 通常只有 540 左右，按尺寸会掉进手机外层；
+        // 遥控器没有指针，直接使用宽布局，页面内容和底栏都按大屏排布。
+        val layout = if (LocalIsTelevision.current) AppWindowLayout.Wide else appWindowLayout(
             availableWidthDp = availableWidth.value,
             smallestWidthDp = LocalConfiguration.current.smallestScreenWidthDp,
         )

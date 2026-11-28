@@ -49,6 +49,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.focus.focusProperties
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import com.ljyh.mei.R
@@ -59,6 +60,7 @@ import com.ljyh.mei.ui.model.LyricData
 import com.ljyh.mei.ui.model.LyricSource
 import com.ljyh.mei.utils.preferences.rememberPreference
 import com.ljyh.mei.utils.system.setClipboard
+import com.ljyh.mei.ui.component.tv.LocalIsTelevision
 import com.mocharealm.accompanist.lyrics.core.model.karaoke.KaraokeLine
 import com.mocharealm.accompanist.lyrics.core.model.synced.SyncedLine
 import com.mocharealm.accompanist.lyrics.ui.composable.list.rememberLyricsLazyListState
@@ -168,10 +170,15 @@ fun LyricScreen(
         }
     }
 
+    // 遥控器：整块歌词区是触摸用的「点一下切换控件」遮罩，电视上不作为焦点目标，
+    // 否则方向键会落进一个没有任何描边反馈的区域。焦点属性回调不是 @Composable，
+    // 先在组合作用域里读出来。
+    val isTelevision = LocalIsTelevision.current
     Column(
         modifier = modifier
             .fillMaxSize()
             .nestedScroll(nestedScrollConnection)
+            .focusProperties { canFocus = !isTelevision }
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() }

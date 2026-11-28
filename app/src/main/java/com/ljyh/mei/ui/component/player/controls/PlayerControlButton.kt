@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.ljyh.mei.ui.component.player.LocalPlayerForegroundColor
+import com.ljyh.mei.ui.component.tv.tvFocusRing
 
 /** A quiet tonal circle separates secondary actions without competing with the artwork. */
 @Composable
@@ -25,13 +26,16 @@ fun PlayerControlButton(
     size: Dp = 36.dp,
     content: @Composable () -> Unit,
 ) {
-    IconButton(onClick = onClick, enabled = enabled, modifier = modifier.size(size)) {
-        CompositionLocalProvider(LocalContentColor provides foreground.copy(alpha = if (enabled) 1f else 0.38f)) {
-            Box(
-                modifier = Modifier.size(size - 8.dp)
-                    .background(foreground.copy(alpha = if (enabled) 0.14f else 0.06f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) { content() }
+    // 遥控器：M3 IconButton 自带焦点目标，外层 Box 用描边聚合它的聚焦状态。
+    Box(modifier = modifier.tvFocusRing(shape = CircleShape, enabled = enabled).size(size)) {
+        IconButton(onClick = onClick, enabled = enabled, modifier = Modifier.size(size)) {
+            CompositionLocalProvider(LocalContentColor provides foreground.copy(alpha = if (enabled) 1f else 0.38f)) {
+                Box(
+                    modifier = Modifier.size(size - 8.dp)
+                        .background(foreground.copy(alpha = if (enabled) 0.14f else 0.06f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { content() }
+            }
         }
     }
 }

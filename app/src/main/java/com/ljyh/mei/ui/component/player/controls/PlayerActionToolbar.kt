@@ -18,6 +18,7 @@ import androidx.media3.common.util.UnstableApi
 import com.ljyh.mei.R
 import com.ljyh.mei.playback.PlayMode
 import com.ljyh.mei.ui.component.player.LocalPlayerForegroundColor
+import com.ljyh.mei.ui.component.tv.tvFocusRing
 import com.ljyh.mei.ui.local.LocalPlayerConnection
 import com.ljyh.mei.ui.model.PlayerAction
 import com.ljyh.mei.ui.model.PlayerActionProfile
@@ -77,32 +78,35 @@ internal fun PlayerActionRow(
             })
             val timer = sleepTimerStatus.takeIf { action == PlayerAction.SLEEP_TIMER ||
                 (action == PlayerAction.MORE && PlayerAction.SLEEP_TIMER !in actions) }
-            IconButton(
-                onClick = { onAction(action) }, enabled = enabled,
-                modifier = Modifier.size(48.dp)
-                    .background(foreground.copy(alpha = if (selected) .14f else 0f), CircleShape)
-                    .semantics {
-                        if (action == PlayerAction.QUEUE || action == PlayerAction.COMMENTS) this.selected = selected
-                        if (timer != null) stateDescription = "剩余 $timer"
-                    },
-            ) {
-                if (action == PlayerAction.PLAY_MODE) {
-                    val icon = when (playMode) {
-                        PlayMode.REPEAT_MODE_ONE -> R.drawable.ic_player_repeat_one
-                        PlayMode.REPEAT_MODE_ALL -> R.drawable.ic_player_repeat
-                        PlayMode.SHUFFLE_MODE_ALL -> R.drawable.ic_player_shuffle
-                    }
-                    AnimatedContent(icon, label = "PlayModeIcon") { target ->
-                        Icon(painterResource(target), action.label, tint = tint)
-                    }
-                } else if (timer != null) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(action.icon, action.label, tint = tint, modifier = Modifier.size(18.dp))
-                        Text(timer, color = tint, maxLines = 1,
-                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-                            fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    }
-                } else Icon(action.icon, action.label, tint = tint)
+            // 遥控器：M3 IconButton 自带焦点目标，外层 Box 汇总焦点后画圆环描边。
+            Box(Modifier.tvFocusRing(shape = CircleShape, enabled = enabled)) {
+                IconButton(
+                    onClick = { onAction(action) }, enabled = enabled,
+                    modifier = Modifier.size(48.dp)
+                        .background(foreground.copy(alpha = if (selected) .14f else 0f), CircleShape)
+                        .semantics {
+                            if (action == PlayerAction.QUEUE || action == PlayerAction.COMMENTS) this.selected = selected
+                            if (timer != null) stateDescription = "剩余 $timer"
+                        },
+                ) {
+                    if (action == PlayerAction.PLAY_MODE) {
+                        val icon = when (playMode) {
+                            PlayMode.REPEAT_MODE_ONE -> R.drawable.ic_player_repeat_one
+                            PlayMode.REPEAT_MODE_ALL -> R.drawable.ic_player_repeat
+                            PlayMode.SHUFFLE_MODE_ALL -> R.drawable.ic_player_shuffle
+                        }
+                        AnimatedContent(icon, label = "PlayModeIcon") { target ->
+                            Icon(painterResource(target), action.label, tint = tint)
+                        }
+                    } else if (timer != null) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(action.icon, action.label, tint = tint, modifier = Modifier.size(18.dp))
+                            Text(timer, color = tint, maxLines = 1,
+                                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                                fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        }
+                    } else Icon(action.icon, action.label, tint = tint)
+                }
             }
         }
     }

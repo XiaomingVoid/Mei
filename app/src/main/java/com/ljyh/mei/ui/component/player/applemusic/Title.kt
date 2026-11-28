@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Star
@@ -24,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ljyh.mei.ui.component.player.rememberPlayerDisplayTitle
+import com.ljyh.mei.ui.component.tv.tvFocusRing
 
 @Composable
 fun Title(
@@ -55,6 +57,8 @@ fun Title(
         // 1. 文字区域：使用 weight(1f) 占据剩余空间
         Column(
             modifier = Modifier.weight(1f)
+                // 遥控器：描边写在 clickable 之前，才能收到同一个节点上的焦点回调。
+                .tvFocusRing(shape = RoundedCornerShape(8.dp))
                 .clickable(onClick = onTitleClick),
             horizontalAlignment = Alignment.Start
         ) {

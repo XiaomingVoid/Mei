@@ -27,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import com.ljyh.mei.ui.component.glass.MeiGlassSurface
 import com.ljyh.mei.ui.component.glass.meiGlassAccentColor
 import com.ljyh.mei.ui.component.glass.meiGlassContentColor
+import com.ljyh.mei.ui.component.tv.tvFocusRing
 import com.ljyh.mei.ui.screen.Index
 
 @Composable
@@ -47,6 +48,8 @@ internal fun TabletNavigationTabs(
                 Column(
                     modifier = Modifier.weight(1f).fillMaxHeight()
                         .clip(RoundedCornerShape(18.dp))
+                        // 遥控器：方向键落在 tab 上时描边，确认键沿用 selectable 的点击。
+                        .tvFocusRing(shape = RoundedCornerShape(18.dp), enabled = enabled)
                         .selectable(selected, enabled = enabled, role = Role.Tab, onClick = { onSelect(tab) })
                         .semantics { contentDescription = tab.label },
                     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),

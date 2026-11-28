@@ -89,7 +89,7 @@ flowchart TD
 
 ### 应用外层：底栏和全屏层如何放置
 
-`MeiApp` 统一决定应用外层：系统配置的最小宽度（`Configuration.smallestScreenWidthDp`）与扣除左右系统安全区后的当前可用宽度均达到 600dp 时，`AppWindowLayout` 才选择宽布局。手机横屏即使当前宽度超过 600dp，也保留 `PhoneApp`，不进入平板页面集合。最小宽度随折叠／窗口配置变化重新读取，不在首次进入时缓存设备分类。
+`MeiApp` 统一决定应用外层：系统配置的最小宽度（`Configuration.smallestScreenWidthDp`）与扣除左右系统安全区后的当前可用宽度均达到 600dp 时，`AppWindowLayout` 才选择宽布局。电视（`LocalIsTelevision`）不看宽度，直接选择宽布局，见 [电视与遥控器](tv-remote.md)。手机横屏即使当前宽度超过 600dp，也保留 `PhoneApp`，不进入平板页面集合。最小宽度随折叠／窗口配置变化重新读取，不在首次进入时缓存设备分类。
 
 `PhoneApp` 与 `TabletApp` 分别管理导航控件、搜索焦点、IME 避让和播放器几何。手机宽于高的窗口使用侧栏，搜索框移到正文顶部。全屏播放器共用 `PlayerHost`，手机竖屏使用 `AppleMusicPlayer`，横屏复用平板播放器内容。普通手机单窗口旋转在 Debug 构建开放，正式版沿用竖屏策略。`MeiPageLayout` 跟随外层选择提供 20dp／28dp 公共内容边距。手机横屏仍使用手机外层和手机页面集合。导航入口统一处理系统安全区和旧页面的侧栏留白，支持全宽底图或横向滚动的页面由正文和顶栏分别处理侧栏留白。
 
@@ -225,6 +225,7 @@ USB Rust 工程位于 `app/src/main/rust/mei-usb-core/`；C++ 原生入口在 `a
 | LX 备用音源 | [lx-sources.md](lx-sources.md) |
 | MusicFree 插件搜索与播放 | [musicfree-sources.md](musicfree-sources.md) |
 | 链接分享 | [media-sharing.md](media-sharing.md) |
+| 电视外框、遥控器焦点与按键 | [tv-remote.md](tv-remote.md) |
 | 测试包与正式发布 | [beta-build.md](beta-build.md)、[release-build.md](release-build.md) |
 
 Beta Build 与 Release 是不同工作流；正式发布工作流会创建／发布 Release。构建、推送、触发 Actions 与正式发布分别按用户授权执行，不因阅读本文自动启动。

@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import com.ljyh.mei.data.model.domain.MediaMetadata
 import com.ljyh.mei.ui.component.glass.MeiGlassSurface
 import com.ljyh.mei.ui.component.layout.meiPageGutter
+import com.ljyh.mei.ui.component.tv.tvFocusRing
 import com.ljyh.mei.ui.screen.Index
 import com.ljyh.mei.ui.tablet.tabletBarLayout
 
@@ -116,7 +117,10 @@ internal fun TabletBottomBar(
             }
             Spacer(Modifier.width(12.dp))
             MeiGlassSurface(modifier = Modifier.size(64.dp), shape = CircleShape) {
-                Box(Modifier.fillMaxSize().clickable(enabled = enabled, role = Role.Button, onClick = onSearchToggle),
+                Box(Modifier.fillMaxSize()
+                    // 遥控器：搜索按钮同样需要可见焦点。
+                    .tvFocusRing(shape = CircleShape, enabled = enabled)
+                    .clickable(enabled = enabled, role = Role.Button, onClick = onSearchToggle),
                     contentAlignment = Alignment.Center) {
                     Icon(if (searchActive) Icons.Rounded.Close else Icons.Rounded.Search,
                         contentDescription = if (searchActive) "关闭搜索" else searchPlaceholder,

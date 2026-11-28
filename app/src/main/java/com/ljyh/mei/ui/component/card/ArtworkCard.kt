@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.ljyh.mei.constants.PlaylistCardSize
 import com.ljyh.mei.ui.component.shimmer.skeleton
+import com.ljyh.mei.ui.component.tv.tvFocusRing
 
 /** Shared card text and interaction. A specialized artwork slot may own its image geometry. */
 @Composable
@@ -55,7 +56,8 @@ fun ArtworkCard(
     artworkContent: (@Composable () -> Unit)? = null,
     onClick: () -> Unit,
 ) {
-    Column(modifier.clickable(enabled = enabled && !isLoading, onClick = onClick)) {
+    // 遥控器：整块卡片（封面 + 标题）作为一个焦点目标。
+    Column(modifier.tvFocusRing(shape = RoundedCornerShape(20.dp), enabled = enabled && !isLoading).clickable(enabled = enabled && !isLoading, onClick = onClick)) {
         if (artworkContent != null) artworkContent() else Box(
             Modifier
                 .fillMaxWidth()
